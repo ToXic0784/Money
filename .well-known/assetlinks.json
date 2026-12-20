@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.toxic0784.twa",
+        "sha256_cert_fingerprints": ["BD:77:67:17:B2:46:2E:37:0A:24:C9:7D:AC:5B:90:5F:61:0D:7E:73:56:02:CB:0A:7C:E5:C2:F0:40:1B:35:D8"]
+      }
+    }]
