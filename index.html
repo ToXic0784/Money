@@ -1,10 +1,10 @@
-⁵<!doctype html>
+<!doctype html>
 <html lang="hi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e4a3a">
-<title>Money Manager....</title>
+<title>Money Manager</title>
  <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -252,10 +252,87 @@ body.locked-ui #saveSchCalBtn {
 .adm-card b{display:block;font-size:15.5px;color:var(--ink)}
 .adm-card span{display:block;font-size:12px;color:var(--muted)}
 
+ /* Sirf Icon Colourful (background transparent) */
+.nav-dock button svg{background:transparent;box-shadow:none}
+.nav-dock button[data-page="home"] svg{color:#0e4a3a}
+.nav-dock button[data-page="salary"] svg{color:#14794f}
+.nav-dock button[data-page="tuition"] svg{color:#2f5d9e}
+.nav-dock button[data-page="entry"] svg{color:#b45309}
+.nav-dock button[data-page="dailyJama"] svg{color:#6b3fb5}
+
+/* Sirf active (selected) tab par text color aur halka pill dikhega */
+.nav-dock button.active[data-page="home"]{color:#0e4a3a}
+.nav-dock button.active[data-page="home"] svg{background:#e3f0eb}
+
+.nav-dock button.active[data-page="salary"]{color:#14794f}
+.nav-dock button.active[data-page="salary"] svg{background:#e4f4ec}
+
+.nav-dock button.active[data-page="tuition"]{color:#2f5d9e}
+.nav-dock button.active[data-page="tuition"] svg{background:#e7eef8}
+
+.nav-dock button.active[data-page="entry"]{color:#b45309}
+.nav-dock button.active[data-page="entry"] svg{background:#fbf1dc}
+
+.nav-dock button.active[data-page="dailyJama"]{color:#6b3fb5}
+.nav-dock button.active[data-page="dailyJama"] svg{background:#efe9fa}
+
 </style>
 </head>
 <body>
 <div id="toast">Saved</div>
+
+<!-- SIGN IN / SIGN UP OVERLAY -->
+<div id="authOverlay" style="position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto">
+  <div class="card" style="width:100%;max-width:380px;margin:auto;padding:24px 20px">
+    <div style="text-align:center">
+      <div style="width:54px;height:54px;border-radius:16px;background:linear-gradient(140deg,#0a3a2d,#12624e);color:#fff;display:grid;place-items:center;margin:0 auto 10px;font-size:24px">₹</div>
+      <h2 style="margin:0 0 4px">Money Manager</h2>
+      <p class="muted" style="margin:0 0 14px">Apne account mein Sign In karein ya naya account banayein</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+      <button type="button" id="authTabIn" class="primary" style="margin:0;padding:10px" onclick="switchAuthTab('in')">Sign In</button>
+      <button type="button" id="authTabUp" class="secondary" style="margin:0;padding:10px" onclick="switchAuthTab('up')">Sign Up</button>
+    </div>
+
+    <!-- SIGN IN FORM -->
+    <div id="signInForm">
+      <label style="margin-top:0">Mobile Number</label>
+      <input type="tel" id="inPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile number">
+      <label>MPIN (4-Digit)</label>
+      <input type="password" id="inMpin" maxlength="4" inputmode="numeric" placeholder="••••">
+      <button class="primary" onclick="handleSignIn()" style="margin-top:16px">Submit</button>
+      <button type="button" class="secondary" style="width:100%;margin-top:10px;padding:10px" onclick="switchAuthTab('forgot')">Forgot MPIN?</button>
+    </div>
+
+    <!-- FORGOT MPIN FORM -->
+    <div id="forgotMpinForm" class="hide">
+      <label style="margin-top:0">Registered Mobile Number</label>
+      <input type="tel" id="fgPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile number">
+      <label>Registered Full Name</label>
+      <input type="text" id="fgName" placeholder="Sign Up wala poora naam">
+      <label>New MPIN (4-Digit)</label>
+      <input type="password" id="fgNewMpin" maxlength="4" inputmode="numeric" placeholder="••••">
+      <label>Confirm New MPIN</label>
+      <input type="password" id="fgNewMpin2" maxlength="4" inputmode="numeric" placeholder="••••">
+      <button class="primary" onclick="handleForgotMpin()" style="margin-top:16px">Reset MPIN</button>
+      <button type="button" class="secondary" style="width:100%;margin-top:8px;padding:10px" onclick="switchAuthTab('in')">← Back to Sign In</button>
+    </div>
+
+    <!-- SIGN UP FORM -->
+    <div id="signUpForm" class="hide">
+      <label style="margin-top:0">Full Name</label>
+      <input type="text" id="upName" placeholder="Aapka poora naam">
+      <label>Mobile Number</label>
+      <input type="tel" id="upPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile number">
+      <label>New MPIN (4-Digit)</label>
+      <input type="password" id="upMpin" maxlength="4" inputmode="numeric" placeholder="••••">
+      <label>Confirm MPIN</label>
+      <input type="password" id="upMpin2" maxlength="4" inputmode="numeric" placeholder="••••">
+      <button class="primary" onclick="handleSignUp()" style="margin-top:16px">Submit</button>
+    </div>
+  </div>
+</div>
 
 <header class="top"><div class="top-inner">
   <div><h1 id="pageTitle">Money Manager</h1><p id="pageSub"></p></div>
@@ -265,10 +342,12 @@ body.locked-ui #saveSchCalBtn {
 <div class="drawer-overlay" id="drawerOverlay"></div>
 <aside class="drawer" id="sideDrawer">
   <div class="drawer-head"><strong style="font-size:17px">Menu</strong><button class="sm-btn secondary" id="closeDrawer" aria-label="Close">Close</button></div>
+  <button class="drawer-item" onclick="openFromMenu('profilePage')"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profile</button>
   <button class="drawer-item" onclick="openFromMenu('adminPanel')"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 5-3.5 9.74-7 10-3.5-.26-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg>Admin Panel</button>
   <button class="drawer-item" onclick="openFromMenu('reports')"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Monthly reports</button>
   <button class="drawer-item" onclick="openFromMenu('settings')"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
   <button class="drawer-item" onclick="openFromMenu('heartPage')"><svg class="i" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>Heart</button>
+  <button class="drawer-item" style="color:var(--red);margin-top:auto" onclick="logoutUser()"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout</button>
 </aside>
 
 <main class="wrap">
@@ -321,9 +400,9 @@ body.locked-ui #saveSchCalBtn {
         <div class="kicker">Net Remaining (Bacha Hua Paisa)</div>
         <div class="amount" id="mdNet">₹0</div>
       </div>
-      <h3>Income Kahan Se Aaya</h3>
+      <h3>Income </h3>
       <div id="mdIncList"></div>
-      <h3>Expense Kahan Kharch Hua</h3>
+      <h3>Expense </h3>
       <div id="mdExpList"></div>
     </div>
   </section>
@@ -650,6 +729,46 @@ body.locked-ui #saveSchCalBtn {
       <div id="reportResult" style="margin-top:16px"></div>
     </div>
   </section>
+   <!-- PROFILE PAGE (VIEW + EDIT MODE) -->
+  <section id="profilePage" class="page">
+    <!-- VIEW MODE CARD -->
+    <div class="card" id="profViewCard" style="text-align:center;padding:24px 18px">
+      <div class="rowh" style="margin-bottom:6px">
+        <h2 style="margin:0">My Profile</h2>
+        <button class="sm-btn secondary" onclick="switchTab('home')">← Back</button>
+      </div>
+      <img id="profViewPic" src="" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--accent);background:var(--soft);margin:10px auto 12px;display:block">
+      <h2 id="profViewName" style="margin:0 0 4px">Name</h2>
+      <p class="muted" id="profViewPhone" style="margin:0 0 4px"></p>
+      <p class="muted" id="profViewEmail" style="margin:0 0 18px"></p>
+      <button class="primary" style="margin:0" onclick="toggleProfEdit(true)">Edit Profile</button>
+    </div>
+
+    <!-- EDIT MODE CARD -->
+    <div class="card hide" id="profEditCard">
+      <div class="rowh">
+        <h2>Edit Profile</h2>
+        <button class="sm-btn secondary" onclick="toggleProfEdit(false)">Cancel</button>
+      </div>
+      <div style="text-align:center;margin:8px 0 16px">
+        <img id="profPicPreview" src="" alt="" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid var(--accent);background:var(--soft);display:inline-block">
+        <div style="margin-top:8px">
+          <label for="profPicInput" class="secondary sm-btn" style="display:inline-block;margin:0;cursor:pointer">Change Photo</label>
+          <input type="file" id="profPicInput" accept="image/*" class="hide" onchange="handleProfPicChange(this)">
+        </div>
+      </div>
+
+      <label style="margin-top:0">Full Name</label>
+      <input id="profName" readonly>
+      <label>Mobile Number</label>
+      <input id="profPhone" readonly>
+      <label>Email</label>
+      <input type="email" id="profEmail" placeholder="example@gmail.com">
+
+      <button class="primary" onclick="saveProfileDetails()">Save Profile</button>
+    </div>
+  </section>
+
 
   <!-- SETTINGS -->
   <section id="settings" class="page">
@@ -990,11 +1109,33 @@ body.locked-ui #saveSchCalBtn {
 </main>
 
 <nav class="nav-dock" id="nav"><div class="nav-in">
-  <button class="active" data-page="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-7h6v7"/></svg>Home</button>
-  <button data-page="salary"><svg class="i" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"/></svg>School</button>
-  <button data-page="tuition"><svg class="i" viewBox="0 0 24 24"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>Tuition</button>
-  <button data-page="entry"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Personal</button>
-  <button data-page="dailyJama"><svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M17 6.5C16 5 14.2 4.5 12 4.5c-2.8 0-4.5 1.2-4.5 3s1.7 2.7 4.5 3.2 4.5 1.4 4.5 3.3-1.8 3-4.5 3c-2.4 0-4.3-.7-5.5-2.3"/></svg>Savings</button>
+  <button class="active" data-page="home">
+    <svg class="i" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>
+    Home
+  </button>
+  <button data-page="salary">
+    <!-- Exact screenshot jaisa School icon (roof + clock + arch gate + side wings) -->
+    <svg class="i" viewBox="0 0 24 24">
+      <path d="M4 9l8-5 8 5"/>
+      <path d="M7 7.5V20h10V7.5"/>
+      <path d="M7 11H4v9h3M17 11h3v9h-3"/>
+      <circle cx="12" cy="11.5" r="1.4"/>
+      <path d="M10 20v-3a2 2 0 0 1 4 0v3"/>
+    </svg>
+    School
+  </button>
+  <button data-page="tuition">
+    <svg class="i" viewBox="0 0 24 24"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>
+    Tuition
+  </button>
+  <button data-page="entry">
+    <svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+    Personal
+  </button>
+  <button data-page="dailyJama">
+    <svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M17 6.5C16 5 14.2 4.5 12 4.5c-2.8 0-4.5 1.2-4.5 3s1.7 2.7 4.5 3.2 4.5 1.4 4.5 3.3-1.8 3-4.5 3c-2.4 0-4.3-.7-5.5-2.3"/></svg>
+    Savings
+  </button>
 </div></nav>
 
 <script>
@@ -1013,7 +1154,228 @@ const firebaseConfig = {
   measurementId: "G-KS7W2BKZ31"
 };
 firebase.initializeApp(firebaseConfig);
-const cloudRef = firebase.database().ref('moneyManagerData');
+const OWNER_PHONE = '9113774515';
+const OWNER_PIN = '4515';
+
+let activeUser = localStorage.getItem('mmActiveUser') || '';
+let cloudRef = activeUser
+  ? (activeUser === OWNER_PHONE
+      ? firebase.database().ref('moneyManagerData')
+      : firebase.database().ref('users/' + activeUser + '/moneyManagerData'))
+  : null;
+
+if (activeUser) {
+  const ov = document.getElementById('authOverlay');
+  if (ov) ov.style.display = 'none';
+}
+
+window.switchAuthTab = tab => {
+  document.getElementById('signInForm').classList.toggle('hide', tab !== 'in');
+  document.getElementById('signUpForm').classList.toggle('hide', tab !== 'up');
+  document.getElementById('forgotMpinForm').classList.toggle('hide', tab !== 'forgot');
+  document.getElementById('authTabIn').className = tab === 'in' ? 'primary' : 'secondary';
+  document.getElementById('authTabUp').className = tab === 'up' ? 'secondary' : 'primary';
+};
+
+window.handleForgotMpin = async () => {
+  const phone = val('fgPhone').trim();
+  const name = val('fgName').trim().toLowerCase();
+  const mpin = val('fgNewMpin').trim();
+  const mpin2 = val('fgNewMpin2').trim();
+
+  if (!/^\d{10}$/.test(phone)) return toast('Valid 10-digit mobile number daalein');
+  if (phone === OWNER_PHONE) return toast('Owner MPIN yahan se reset nahi hoga.');
+  if (!name) return toast('Registered full name daalein');
+  if (!/^\d{4}$/.test(mpin)) return toast('4-digit naya MPIN daalein');
+  if (mpin !== mpin2) return toast('MPIN aur Confirm MPIN match nahi hue');
+
+  try {
+    const profRef = firebase.database().ref('users/' + phone + '/profile');
+    const snap = await profRef.once('value');
+    const prof = snap.val();
+    if (!prof) return toast('Yeh mobile number registered nahi hai.');
+    if ((prof.name || '').trim().toLowerCase() !== name) {
+      return toast('Naam match nahi hua! Sahi Full Name daalein.');
+    }
+
+    await profRef.update({ mpin });
+    toast('MPIN reset ho gaya! Ab Sign In karein.');
+    document.getElementById('inPhone').value = phone;
+    document.getElementById('inMpin').value = '';
+    switchAuthTab('in');
+  } catch (e) {
+    toast('Internet check karein aur dubara try karein');
+  }
+};
+
+window.handleSignUp = async () => {
+  const name = val('upName').trim();
+  const phone = val('upPhone').trim();
+  const mpin = val('upMpin').trim();
+  const mpin2 = val('upMpin2').trim();
+
+  if (!name) return toast('Full name daalein');
+  if (!/^\d{10}$/.test(phone)) return toast('Valid 10-digit mobile number daalein');
+  if (!/^\d{4}$/.test(mpin)) return toast('4-digit MPIN banayein');
+  if (mpin !== mpin2) return toast('MPIN aur Confirm MPIN match nahi hue');
+
+  try {
+    const metaRef = firebase.database().ref('users/' + phone + '/profile');
+    const exists = await metaRef.once('value');
+    if (exists.val()) return toast('Yeh number pehle se registered hai. Sign In karein.');
+
+    const profile = { name, phone, mpin, email: '', photo: '' };
+    await metaRef.set(profile);
+    localStorage.setItem('mmUserProfile', JSON.stringify(profile));
+
+    activeUser = phone;
+    localStorage.setItem('mmActiveUser', phone);
+    cloudRef = firebase.database().ref('users/' + activeUser + '/moneyManagerData');
+    db = fresh();
+    db.config.teacherName = name;
+    await cloudRef.set(db);
+    localStorage.setItem(KEY, JSON.stringify(db));
+
+    document.getElementById('authOverlay').style.display = 'none';
+    startCloudListener();
+    render();
+    toast('Account ban gaya!');
+  } catch (e) {
+    toast('Internet check karein aur dubara try karein');
+  }
+};
+
+window.handleSignIn = async () => {
+  const phone = val('inPhone').trim();
+  const mpin = val('inMpin').trim();
+
+  if (!/^\d{10}$/.test(phone)) return toast('Valid 10-digit mobile number daalein');
+  if (!/^\d{4}$/.test(mpin)) return toast('4-digit MPIN daalein');
+
+  try {
+    if (phone === OWNER_PHONE) {
+      if (mpin !== OWNER_PIN) return toast('Galat MPIN! Access denied.');
+      const savedProf = JSON.parse(localStorage.getItem('mmUserProfile') || 'null') || {
+        name: db.config?.teacherName || 'Tushar Kumar Swarnkar',
+        phone: OWNER_PHONE, email: '', photo: ''
+      };
+      localStorage.setItem('mmUserProfile', JSON.stringify(savedProf));
+    } else {
+      const snap = await firebase.database().ref('users/' + phone + '/profile').once('value');
+      const prof = snap.val();
+      if (!prof) return toast('Account nahi mila. Pehle Sign Up karein.');
+      if (String(prof.mpin) !== mpin) return toast('Galat MPIN!');
+      localStorage.setItem('mmUserProfile', JSON.stringify(prof));
+    }
+
+    activeUser = phone;
+    localStorage.setItem('mmActiveUser', phone);
+    cloudRef = (activeUser === OWNER_PHONE)
+      ? firebase.database().ref('moneyManagerData')
+      : firebase.database().ref('users/' + activeUser + '/moneyManagerData');
+
+    const dataSnap = await cloudRef.once('value');
+    db = dataSnap.val() ? normalizeDb(dataSnap.val()) : fresh();
+    localStorage.setItem(KEY, JSON.stringify(db));
+
+    document.getElementById('authOverlay').style.display = 'none';
+    startCloudListener();
+    render();
+    toast('Login successful!');
+  } catch (e) {
+    toast('Internet check karein aur dubara try karein');
+  }
+};
+
+window.logoutUser = () => {
+  if (!confirm('Kya aap Logout karna chahte hain?')) return;
+  localStorage.removeItem('mmActiveUser');
+  localStorage.removeItem('mmUserProfile');
+  localStorage.removeItem(KEY);
+  location.reload();
+};
+
+let pendingProfPhoto = '';
+
+function syncProfilePage() {
+  const nameEl = document.getElementById('profViewName');
+  if (!nameEl) return;
+  const prof = JSON.parse(localStorage.getItem('mmUserProfile') || 'null') || {
+    name: db.config?.teacherName || '',
+    phone: activeUser || '',
+    email: '',
+    photo: ''
+  };
+  nameEl.textContent = prof.name || 'User';
+  set('profViewPhone', prof.phone || activeUser || '');
+  set('profViewEmail', prof.email || 'No email added');
+  const vImg = document.getElementById('profViewPic');
+  if (vImg && prof.photo) vImg.src = prof.photo;
+
+  document.getElementById('profName').value = prof.name || '';
+  document.getElementById('profPhone').value = prof.phone || activeUser || '';
+  document.getElementById('profEmail').value = prof.email || '';
+  const eImg = document.getElementById('profPicPreview');
+  if (eImg && prof.photo) eImg.src = prof.photo;
+  pendingProfPhoto = prof.photo || '';
+}
+
+window.toggleProfEdit = showEdit => {
+  document.getElementById('profViewCard').classList.toggle('hide', showEdit);
+  document.getElementById('profEditCard').classList.toggle('hide', !showEdit);
+  if (showEdit) syncProfilePage();
+};
+
+window.handleProfPicChange = input => {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      // Photo ko 240px mein compress karein taaki localStorage aur Firebase mein turant save ho
+      const c = document.createElement('canvas');
+      const size = 240;
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      pendingProfPhoto = c.toDataURL('image/jpeg', 0.72);
+      document.getElementById('profPicPreview').src = pendingProfPhoto;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.saveProfileDetails = async () => {
+  const prof = JSON.parse(localStorage.getItem('mmUserProfile') || '{}');
+  prof.name = val('profName').trim();
+  prof.phone = val('profPhone').trim() || activeUser;
+  prof.email = val('profEmail').trim();
+  prof.photo = pendingProfPhoto || '';
+
+  try {
+    localStorage.setItem('mmUserProfile', JSON.stringify(prof));
+  } catch (e) {
+    return toast('Storage full! Chhoti photo try karein.');
+  }
+
+  if (activeUser) {
+    try {
+      await firebase.database().ref('users/' + activeUser + '/profile').update({
+        email: prof.email,
+        photo: prof.photo
+      });
+    } catch (e) {}
+  }
+  syncProfilePage();
+  toggleProfEdit(false);
+  toast('Profile saved!');
+};
+
 
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const monthNow = () => today().slice(0, 7);
@@ -1043,9 +1405,25 @@ function load() {
 }
 function save() {
   localStorage.setItem(KEY, JSON.stringify(db));
-  cloudRef.set(db).catch(() => toast('Offline: saved locally'));
+  if (cloudRef) cloudRef.set(db).catch(() => toast('Offline: saved locally'));
   render();
 }
+
+ function startCloudListener() {
+  if (!cloudRef) return;
+  cloudRef.on('value', snap => {
+    const data = snap.val();
+    if (data) {
+      db = normalizeDb(data);
+      localStorage.setItem(KEY, JSON.stringify(db));
+      render();
+    } else {
+      cloudRef.set(db);
+    }
+  });
+}
+if (activeUser) startCloudListener();
+
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -1604,7 +1982,11 @@ function getMonthSalaryStats(ym) {
   const { map } = computeAllCLHistory();
   const c = map[ym] || { present: 0, rawAbsent: 0, manualCL: 0, totalLeaveDays: 0, holiday: 0, openingCL: 0, clUsed: 0, autoCLFromAbsent: 0, dedAbsent: 0, earnedCL: 0, closingCL: 0 };
 
-  const base = Number(db.config?.baseSalary || 5500);
+  const savedRec = db.salary.find(x => x.month === ym);
+  // Agar us mahine ka record pehle se hai aur usme base save hai, to wahi use hoga
+  const base = (savedRec && Number(savedRec.base) > 0)
+    ? Number(savedRec.base)
+    : Number(db.config?.baseSalary || 5500);
 
   const perDay = base / 30;
   const halfDays = c.halfDay || 0;
@@ -1690,7 +2072,9 @@ document.getElementById('saveSalary').onclick = () => {
   }
 
   const rec = {
-    id: recId, month: m, clUsed: st.cl, abDays: st.absent,
+    id: recId, month: m,
+    base: st.base, // Us mahine ki exact base salary (5000 ya 5500) yahan lock ho jayegi
+    clUsed: st.cl, abDays: st.absent,
     clEarned: st.earnedCL, clBalance: st.closingCL, expected: st.expected,
     received, status, account: val('salAccount'),
     date: status === 'received' ? (val('salDate') || today()) : ''
@@ -2005,6 +2389,8 @@ document.getElementById('saveSchCalBtn').onclick = () => {
   const st = getMonthSalaryStats(m);
   const existing = db.salary.find(x => x.month === m);
   if (existing) {
+    // Agar purane record mein base save nahi hai to abhi wala fix salary lock kar dein
+    if (!Number(existing.base)) existing.base = st.base;
     existing.clUsed = st.cl;
     existing.abDays = st.absent;
     existing.clEarned = st.earnedCL;
@@ -2012,7 +2398,9 @@ document.getElementById('saveSchCalBtn').onclick = () => {
     existing.expected = st.expected;
   } else {
     db.salary.unshift({
-      id: Date.now(), month: m, clUsed: st.cl, abDays: st.absent,
+      id: Date.now(), month: m,
+      base: st.base, // Attendance save hote hi us mahine ki fix base salary lock ho jayegi
+      clUsed: st.cl, abDays: st.absent,
       clEarned: st.earnedCL, clBalance: st.closingCL,
       expected: st.expected, received: 0, status: 'pending', account: 'Bank', date: ''
     });
@@ -2355,7 +2743,8 @@ var TITLES = {
   tuitionBatchDetailsPage:['Tuition Details','Payment history'],
   monthDetailPage:['Month Details','Income & expense breakdown'],
   payTuitionDuePage:['Pay Due','Tuition due or advance payment'],
-  heartPage:['Heart','Private backup & reset']
+  heartPage:['Heart','Private backup & reset'],
+  profilePage:['Profile','Account details']
 
 };
 var PARENT = {
@@ -2371,7 +2760,8 @@ var PARENT = {
   djMemberDetailPage:'dailyJama',
   monthDetailPage:'home',
   payTuitionDuePage:'tuition',
-  heartPage:'home'
+  heartPage:'home',
+  profilePage:'home'
 
 
 };
@@ -2413,6 +2803,8 @@ function syncHome() {
   set('hJamaV', t('djTotalBal'));
 { const p = parseInt(t('djTotalMembers')) || 0; set('hJamaSub', `${p} ${p === 1 ? 'person' : 'people'}`); }
   syncAdminPanel();
+   syncProfilePage();
+
 }
  
 
@@ -2719,6 +3111,18 @@ window.delAdminTuitionStudent = (batch, idx) => {
   renderAdminTuitionList();
   toast('Student removed!');
 };
+window.editAdminTuitionFee = (batch, idx) => {
+  if (!isAdminUnlocked) return toast('Pehle upar se Unlock Admin dabayein!');
+  const groups = getTuitionGroups();
+  const s = groups[batch]?.[idx];
+  if (!s) return;
+  const newFee = Number(prompt(`${s.name} ki nayi monthly fee (₹):`, s.fee));
+  if (!newFee || newFee <= 0) return toast('Valid amount enter karein');
+  s.fee = newFee;
+  save();
+  renderAdminTuitionList();
+  toast(`${s.name} ki fee ${money(newFee)}/month update ho gayi!`);
+};
 
 window.renderAdminTuitionList = () => {
   const wrap = document.getElementById('admTuiList');
@@ -2732,7 +3136,10 @@ window.renderAdminTuitionList = () => {
           <b style="font-size:14px">${esc(s.name)}</b>
           <div class="muted">Fixed Fee: ${money(s.fee)}/month</div>
         </div>
-        <button class="danger sm-btn" onclick="delAdminTuitionStudent('${esc(batch)}', ${i})">Remove</button>
+        <div style="display:flex;gap:6px">
+          <button class="secondary sm-btn" onclick="editAdminTuitionFee('${esc(batch)}', ${i})">Edit ₹</button>
+          <button class="danger sm-btn" onclick="delAdminTuitionStudent('${esc(batch)}', ${i})">Remove</button>
+        </div>
       </div>`).join('')
     : '<div class="empty" style="padding:12px">Is batch mein koi student nahi hai.</div>';
 };
@@ -2762,17 +3169,6 @@ window.openAdminSub = pageId => {
   switchTab(pageId);
 };
 
-// Cloud se data auto-load & live sync
-cloudRef.on('value', snap => {
-  const data = snap.val();
-  if (data) {
-    db = normalizeDb(data);
-    localStorage.setItem(KEY, JSON.stringify(db));
-    render();
-  } else {
-    cloudRef.set(db);
-  }
-});
  
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
