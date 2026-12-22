@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e4a3a">
-<title>Money Manager</title>
+<title>Money Manager </title>
  <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -276,6 +276,74 @@ body.locked-ui #saveSchCalBtn {
 .nav-dock button.active[data-page="dailyJama"]{color:#6b3fb5}
 .nav-dock button.active[data-page="dailyJama"] svg{background:#efe9fa}
 
+ /* ===== FULL RESPONSIVE (MOBILE / TABLET / LAPTOP) ===== */
+
+/* Tablet & Laptop (768px se badi screen) */
+@media (min-width: 768px) {
+  .top-inner,
+  .wrap,
+  .nav-in {
+    max-width: 1080px;
+  }
+
+  /* 2-column ke jagah 4-column stat boxes laptop par */
+  .grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  /* Home page ke tiles 2-column grid mein */
+  .tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .tile + .tile {
+    border-top: 0;
+  }
+  .tile:nth-child(n+3) {
+    border-top: 1px solid var(--line);
+  }
+  .tile:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+
+  /* Tuition cards 2-column ya 3-column */
+  .prem-stack {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Admin dashboard cards 4-column */
+  .adm-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* Profile page center aur clean width */
+  #profilePage .card {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* Bottom nav aur clean pill look */
+  .nav-dock {
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Badi Laptop / Desktop Screen (1200px+) */
+@media (min-width: 1200px) {
+  .top-inner,
+  .wrap,
+  .nav-in {
+    max-width: 1200px;
+  }
+
+  /* Tuition cards 4 ek line mein */
+  .prem-stack {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 </style>
 </head>
 <body>
@@ -400,9 +468,9 @@ body.locked-ui #saveSchCalBtn {
         <div class="kicker">Net Remaining (Bacha Hua Paisa)</div>
         <div class="amount" id="mdNet">₹0</div>
       </div>
-      <h3>Income </h3>
+      <h3>Income Kahan Se Aaya</h3>
       <div id="mdIncList"></div>
-      <h3>Expense </h3>
+      <h3>Expense Kahan Kharch Hua</h3>
       <div id="mdExpList"></div>
     </div>
   </section>
@@ -1255,12 +1323,14 @@ window.handleSignIn = async () => {
   try {
     if (phone === OWNER_PHONE) {
       if (mpin !== OWNER_PIN) return toast('Galat MPIN! Access denied.');
-      const savedProf = JSON.parse(localStorage.getItem('mmUserProfile') || 'null') || {
+      const pSnap = await firebase.database().ref('users/' + OWNER_PHONE + '/profile').once('value');
+      const savedProf = pSnap.val() || {
         name: db.config?.teacherName || 'Tushar Kumar Swarnkar',
         phone: OWNER_PHONE, email: '', photo: ''
       };
       localStorage.setItem('mmUserProfile', JSON.stringify(savedProf));
-    } else {
+    }
+ else {
       const snap = await firebase.database().ref('users/' + phone + '/profile').once('value');
       const prof = snap.val();
       if (!prof) return toast('Account nahi mila. Pehle Sign Up karein.');
@@ -1409,7 +1479,7 @@ function save() {
   render();
 }
 
- function startCloudListener() {
+function startCloudListener() {
   if (!cloudRef) return;
   cloudRef.on('value', snap => {
     const data = snap.val();
@@ -1421,8 +1491,19 @@ function save() {
       cloudRef.set(db);
     }
   });
+
+  if (activeUser) {
+    firebase.database().ref('users/' + activeUser + '/profile').on('value', pSnap => {
+      const p = pSnap.val();
+      if (p) {
+        localStorage.setItem('mmUserProfile', JSON.stringify(p));
+        syncProfilePage();
+      }
+    });
+  }
 }
 if (activeUser) startCloudListener();
+
 
 function toast(msg) {
   const t = document.getElementById('toast');
