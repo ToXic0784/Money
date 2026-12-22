@@ -1300,13 +1300,31 @@ window.downloadTuitionBatchPDF = batchName => {
   const rows = bFees.map(f => {
     const due = Math.max(0, f.expected - f.paid);
     const adv = Number(f.advance || 0);
-    const payHistory = (f.payments && f.payments.length)
-      ? f.payments.map(p => `${p.date}: ${money(p.amount)} (${p.account})`).join('<br>')
-      : `${f.date || '-'}: ${money(f.paid)} (${f.account || '-'})`;
+
+    // Full payment history + note (kaunsa due kab aur kis month ke saath clear hua)
+    let payParts = [];
+    if (f.payments && f.payments.length) {
+      payParts = f.payments.map(p =>
+        `${esc(p.date || '-')}: <b>${money(p.amount)}</b> (${esc(p.account || '-')})${p.note ? `<br><small style="color:#2f5d9e">${esc(p.note)}</small>` : ''}`
+      );
+      // Agar pehle ka koi amount payments array mein save nahi tha (e.g. purana ₹2,000)
+      const loggedSum = f.payments.reduce((a, p) => a + Number(p.amount || 0), 0);
+      const unlogged = Number(f.paid || 0) - loggedSum;
+      if (unlogged > 0) {
+        payParts.unshift(`${esc(f.date || '-')}: <b>${money(unlogged)}</b> (${esc(f.account || '-')}) <small style="color:#64748b">(Previous)</small>`);
+      }
+    } else {
+      payParts.push(`${esc(f.date || '-')}: <b>${money(f.paid)}</b> (${esc(f.account || '-')})`);
+    }
+
+    if (f.note) {
+      payParts.push(`<small style="color:#b45309"><b>Note:</b> ${esc(f.note)}</small>`);
+    }
+
     return `<tr>
       <td><b>${esc(f.name)}</b>${f.parent ? `<br><small>${esc(f.parent)}</small>` : ''}</td>
       <td>${esc(f.month)}</td>
-      <td>${payHistory}</td>
+      <td>${payParts.join('<br>')}</td>
       <td class="num">${money(f.expected)}</td>
       <td class="num" style="color:${due > 0 ? '#c73b3b' : '#14794f'}">${due > 0 ? money(due) : 'Clear'}${adv > 0 ? `<br><small style="color:#2f5d9e">Adv: ${money(adv)}</small>` : ''}</td>
     </tr>`;
