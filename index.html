@@ -1,4 +1,4 @@
-<!doctype html>
+⁵<!doctype html>
 <html lang="hi">
 <head>
 <meta charset="utf-8">
@@ -1401,36 +1401,75 @@ document.getElementById('saveFee').onclick = () => {
   const expected = Number(val('feeExpected') || 0);
   const paid = Number(val('feePaid') || 0);
 
-  if (expected <= 0 || paid < 0 || paid > expected) {
-    return toast('Valid fee aur paid amount bharein (paid total se zyada nahi ho sakta)');
+  if (expected <= 0 || paid < 0) {
+    return toast('Valid fee aur paid amount bharein');
   }
 
   const periodLabel = (fromM === toM)
     ? formatMonthName(fromM)
     : `${formatMonthName(fromM)} - ${formatMonthName(toM)}`;
 
+  const groupName = val('feeGroup');
   const selectedStudent = val('feeName');
   const typedParent = val('feePerson').trim();
+  const payDate = val('feeDate') || today();
+  const payAcc = val('feeAccount');
+  const userNote = val('feeNote').trim();
+
+  // Agar paid amount is mahine ki fee (expected) se zyada hai (e.g. 2500 > 1500)
+  let remainingForCurrent = paid;
+  let clearedDueAmt = 0;
+
+  if (paid > expected) {
+    let extra = paid - expected;
+    // Is student ke pichhle Due wale records dhundh kar clear karein
+    const oldDueRecs = db.fees
+      .filter(f => f.group === groupName && f.name === selectedStudent && (f.expected - f.paid) > 0)
+      .sort((a, b) => (a.fromMonth || '').localeCompare(b.fromMonth || ''));
+
+    oldDueRecs.forEach(old => {
+      if (extra <= 0) return;
+      const oldDue = old.expected - old.paid;
+      const apply = Math.min(oldDue, extra);
+      old.paid += apply;
+      old.due = Math.max(0, old.expected - old.paid);
+      if (!Array.isArray(old.payments)) old.payments = [];
+      old.payments.push({ date: payDate, amount: apply, account: payAcc, note: `Cleared with ${periodLabel}` });
+      extra -= apply;
+      clearedDueAmt += apply;
+    });
+
+    // Current mahine ke liye expected + bacha hua advance (agar koi ho)
+    remainingForCurrent = expected;
+    if (extra > 0) {
+      remainingForCurrent = expected + extra;
+    }
+  }
+
+  const curPaid = Math.min(expected, remainingForCurrent);
+  const curAdvance = Math.max(0, remainingForCurrent - expected);
 
   const rec = {
     id: Date.now() + Math.random(),
-    group: val('feeGroup'),
-    name: selectedStudent,       // Payer mein hamesha Student ka naam
-    parent: typedParent,         // Optional mein Parent ka naam
+    group: groupName,
+    name: selectedStudent,
+    parent: typedParent,
     monthlyFee,
     monthsCount,
     fromMonth: fromM,
     toMonth: toM,
     month: periodLabel,
     expected,
-    paid,
-    due: Math.max(0, expected - paid),
-    note: val('feeNote').trim(),
-    account: val('feeAccount'),
-    date: val('feeDate') || today()
+    paid: curPaid,
+    advance: curAdvance,
+    due: Math.max(0, expected - curPaid),
+    note: clearedDueAmt > 0
+      ? `${userNote ? userNote + ' • ' : ''}₹${clearedDueAmt} old due cleared`
+      : userNote,
+    account: payAcc,
+    date: payDate
   };
 
-  // Parent ka naam is student ke record mein permanently save karein
   if (typedParent) {
     const groups = getTuitionGroups();
     const studentObj = (groups[rec.group] || []).find(s => s.name === selectedStudent);
@@ -1440,11 +1479,15 @@ document.getElementById('saveFee').onclick = () => {
   db.fees.unshift(rec);
   if (paid > 0) {
     const txLabel = typedParent ? `${rec.name} (${typedParent})` : rec.name;
-    addTx('income', paid, rec.account, 'Tuition', `${rec.group} - ${txLabel} (${rec.month})`, rec.date, { feeId: rec.id, source: 'tuition' });
+    addTx('income', paid, payAcc, 'Tuition', `${rec.group} - ${txLabel} (${rec.month})${clearedDueAmt > 0 ? ` [+₹${clearedDueAmt} Old Due]` : ''}`, payDate, { feeId: rec.id, source: 'tuition' });
   }
   save();
   switchTab('tuition');
-  toast(`Fee saved! Due: ${money(rec.due)}`);
+  toast(
+    clearedDueAmt > 0
+      ? `Saved! ₹${clearedDueAmt} pichhla due clear ho gaya.`
+      : `Fee saved! Due: ${money(rec.due)}`
+  );
 };
 
 
