@@ -186,8 +186,8 @@ th{color:var(--muted);font-weight:600;font-size:12.5px}tr:last-child td{border-b
 .pro-bill-table{width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;font-size:12.5px;margin-bottom:16px;table-layout:auto}
 .pro-bill-table th{background:#edf4f1;color:#0e4a3a;padding:9px 10px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase}
 .pro-bill-table td{padding:9px 10px;border-top:1px solid #e2e8f0;color:#1e293b;white-space:normal;word-break:break-word}
+ .pro-bill-table tr { break-inside: avoid; page-break-inside: avoid; }
 .pro-bill-table .num{text-align:right;font-weight:700;white-space:nowrap}
-.pro-bill-table .num{text-align:right;font-weight:700}
 .pro-bill-total{background:linear-gradient(135deg,#0a3a2d,#12624e);color:#fff;border-radius:12px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
 .pro-bill-total span{font-size:12px;font-weight:700;letter-spacing:.5px;color:#b9dccf}
 .pro-bill-total b{font-size:22px;font-weight:800;color:#fff}
@@ -425,9 +425,9 @@ body.locked-ui #saveSchCalBtn {
       <div class="big" id="homeBalance">₹0</div>
       <div class="split"><i class="c1" id="sCash"></i><i class="c2" id="sUpi"></i><i class="c3" id="sBank"></i></div>
       <div class="acc">
-        <div><u class="c1"></u>School<b id="hCash">₹0</b></div>
-        <div><u class="c2"></u>Tuition<b id="hUpi">₹0</b></div>
-        <div><u class="c3"></u>Personal<b id="hBank">₹0</b></div>
+        <div><u class="c1"></u>Cash<b id="hCash">₹0</b></div>
+        <div><u class="c2"></u>UPI<b id="hUpi">₹0</b></div>
+        <div><u class="c3"></u>Bank<b id="hBank">₹0</b></div>
       </div>
     </div>
     <div class="month" style="cursor:pointer" onclick="openMonthDetail()">
@@ -884,6 +884,8 @@ body.locked-ui #saveSchCalBtn {
         <div><label>Bank (₹)</label><input type="number" id="setBank"></div>
       </div>
       <button class="primary" id="saveOpeningBtn">Update Wallet Balances</button>
+     <button class="danger" style="width:100%;margin-top:10px" onclick="resetBalanceToZero()">Reset Balance to ₹0 (Keep All History)</button>
+
     </div>
   </section>
 
@@ -1293,7 +1295,7 @@ window.switchAuthTab = tab => {
   document.getElementById('signUpForm').classList.toggle('hide', tab !== 'up');
   document.getElementById('forgotMpinForm').classList.toggle('hide', tab !== 'forgot');
   document.getElementById('authTabIn').className = tab === 'in' ? 'primary' : 'secondary';
-  document.getElementById('authTabUp').className = tab === 'up' ? 'secondary' : 'primary';
+  document.getElementById('authTabUp').className = tab === 'up' ? 'primary' : 'secondary';
 };
 
 window.handleForgotMpin = async () => {
@@ -1398,6 +1400,7 @@ window.handleSignIn = async () => {
     const dataSnap = await cloudRef.once('value');
     db = dataSnap.val() ? normalizeDb(dataSnap.val()) : fresh();
     localStorage.setItem(KEY, JSON.stringify(db));
+    loadDraftFromDB();
 
     document.getElementById('authOverlay').style.display = 'none';
     startCloudListener();
@@ -1526,8 +1529,11 @@ function load() {
   try { return JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { return fresh(); }
 }
 function save() {
+  db._updatedAt = Date.now();
   localStorage.setItem(KEY, JSON.stringify(db));
-  if (cloudRef) cloudRef.set(db).catch(() => toast('Offline: saved locally'));
+  if (cloudRef) {
+    cloudRef.set(db).catch(() => toast('Offline: saved locally'));
+  }
   render();
 }
 
@@ -1536,8 +1542,12 @@ function startCloudListener() {
   cloudRef.on('value', snap => {
     const data = snap.val();
     if (data) {
+      if (data._updatedAt && db._updatedAt && data._updatedAt < db._updatedAt) {
+        return;
+      }
       db = normalizeDb(data);
       localStorage.setItem(KEY, JSON.stringify(db));
+      loadDraftFromDB();
       render();
     } else {
       cloudRef.set(db);
@@ -1681,6 +1691,12 @@ function getTuitionGroups() {
   if (!db.tuitionGroups || typeof db.tuitionGroups !== 'object') {
     db.tuitionGroups = JSON.parse(JSON.stringify(DEFAULT_TUITION_GROUPS));
   }
+   if (Array.isArray(db.batchList)) {
+    db.batchList.forEach(b => {
+      if (!Array.isArray(db.tuitionGroups[b])) db.tuitionGroups[b] = [];
+    });
+  }
+
   return db.tuitionGroups;
 }
 
@@ -1759,7 +1775,7 @@ window.openMonthDetail = (ym = null) => {
   const perSum = perIncs.reduce((a, x) => a + Number(x.amount || 0), 0);
 
   const incCards = `
-    <div class="sal-hist-card" onclick="openMdSchoolPage()">
+    <div class="sal-hist-card" onclick="openMdSchoolPage('${m}')">
       <div>
         <div style="font-weight:800;font-size:15.5px;color:var(--ink)">School</div>
         <div class="muted" style="margin-top:2px">${schIncs.length} ${schIncs.length === 1 ? 'record' : 'records'} • Month-wise data</div>
@@ -1804,37 +1820,50 @@ window.openMonthDetail = (ym = null) => {
   switchTab('monthDetailPage');
 };
 
-// School ke andar saara Month-wise data
-window.openMdSchoolPage = () => {
-  set('mdSchTitle', 'School (Month-wise)');
+// School: Sirf selected month ka salary + attendance data
+window.openMdSchoolPage = (ym = null) => {
+  const m = ym || window.activeMdMonth || monthNow();
+  set('mdSchTitle', `School (${formatMonthName(m)})`);
   const body = document.getElementById('mdSchBody');
   if (!body) return;
 
-  if (!db.salary.length) {
-    body.innerHTML = '<div class="empty">Abhi koi school salary record nahi hai.</div>';
-  } else {
-    body.innerHTML = db.salary.map(x => {
-      const isPaid = x.status === 'received' && x.received > 0;
-      const st = getMonthSalaryStats(x.month);
-      const showAmt = isPaid ? x.received : st.expected;
-      return `<div class="sal-hist-card" onclick="openSalarySlip(${x.id})">
-        <div>
-          <div style="font-weight:800;font-size:15.5px;color:var(--ink)">${esc(formatMonthName(x.month))}</div>
-          <div class="muted" style="margin-top:2px">
-            ${isPaid ? `Paid: <b class="green">${money(x.received)}</b> (${esc(fmtDate(x.date))})` : `Pending: <b>${money(showAmt)}</b>`}
-          </div>
-        </div>
-        <span class="pill ${isPaid ? 'income' : 'expense'}">${isPaid ? 'Paid' : 'Pending'}</span>
-      </div>`;
-    }).join('');
-  }
+  const st = getMonthSalaryStats(m);
+  const salRec = db.salary.find(x => x.month === m);
+  const isPaid = salRec && salRec.status === 'received' && Number(salRec.received) > 0;
+
+  // Is mahine mein receive hua paisa
+  const monthReceived = db.tx
+    .filter(x => x.date?.startsWith(m) && x.type === 'income' && (x.source === 'school' || x.category === 'School Salary'))
+    .reduce((a, x) => a + Number(x.amount || 0), 0);
+
+  body.innerHTML = `
+    <div class="grid" style="margin-bottom:12px">
+      <div class="stat-card">
+        <div class="kicker">Received This Month</div>
+        <div class="amount green">${money(monthReceived)}</div>
+      </div>
+      <div class="stat-card">
+        <div class="kicker">Calculated Salary</div>
+        <div class="amount">${money(st.expected)}</div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-bottom:12px">
+      <div class="stat-card"><div class="kicker">Present</div><div class="amount green">${st.present} Days</div></div>
+      <div class="stat-card"><div class="kicker">Absent</div><div class="amount red">${st.absent} Days</div></div>
+      <div class="stat-card"><div class="kicker">CL Used</div><div class="amount" style="color:var(--amber)">${st.cl} CL</div></div>
+      <div class="stat-card"><div class="kicker">Half / Holiday</div><div class="amount">${st.halfDay || 0} / ${st.holiday || 0}</div></div>
+    </div>
+
+    ${salRec ? `<button class="primary" style="margin-top:4px" onclick="openSalarySlip(${salRec.id})">View ${esc(formatMonthName(m))} Salary Slip & PDF</button>` : '<div class="empty">Is mahine ka salary record abhi save nahi hua hai.</div>'}
+  `;
   switchTab('mdSchoolPage');
 };
 
-// Tuition ke andar Tuition 1, 2, 3, 4 ke cards
+// Tuition ke andar Tuition 1, 2, 3, 4 ke cards (Selected Month ke hisaab se)
 window.openMdTuitionPage = (ym = null) => {
   const m = ym || window.activeMdMonth || monthNow();
-  set('mdTuiTitle', 'Tuition Batches');
+  set('mdTuiTitle', `Tuition (${formatMonthName(m)})`);
   const body = document.getElementById('mdTuiBody');
   if (!body) return;
 
@@ -1843,23 +1872,64 @@ window.openMdTuitionPage = (ym = null) => {
     body.innerHTML = '<div class="empty">Koi tuition batch nahi hai.</div>';
   } else {
     body.innerHTML = allBatches.map(batchName => {
-      const bFees = db.fees.filter(f => f.group === batchName);
-      const bPaid = bFees.reduce((a, x) => a + Number(x.paid || 0), 0);
-      const bDue = bFees.reduce((a, x) => a + Math.max(0, x.expected - x.paid), 0);
+      const monthTx = db.tx.filter(x =>
+        x.date?.startsWith(m) &&
+        x.type === 'income' &&
+        (x.source === 'tuition' || x.category === 'Tuition') &&
+        String(x.note || '').startsWith(batchName + ' -')
+      );
+      const bMonthPaid = monthTx.reduce((a, x) => a + Number(x.amount || 0), 0);
       const safeB = esc(batchName).replace(/'/g, "\\'");
-      return `<div class="sal-hist-card" onclick="openTuitionBatchDetails('${safeB}')">
+
+      return `<div class="sal-hist-card" onclick="openMdTuitionBatch('${safeB}', '${m}')">
         <div>
           <div style="font-weight:800;font-size:15.5px;color:var(--ink)">${esc(batchName)}</div>
-          <div class="muted" style="margin-top:2px">${bFees.length} records • Paid: <b class="green">${money(bPaid)}</b>${bDue > 0 ? ` • Due: <b class="red">${money(bDue)}</b>` : ''}</div>
+          <div class="muted" style="margin-top:2px">
+            ${esc(formatMonthName(m))}: <b class="green">${money(bMonthPaid)}</b> (${monthTx.length} ${monthTx.length === 1 ? 'entry' : 'entries'})
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="pill ${bDue > 0 ? 'expense' : 'income'}">${bDue > 0 ? 'Due' : 'Clear'}</span>
-          <span style="font-size:20px;font-weight:800;color:var(--accent)">›</span>
-        </div>
+        <span style="font-size:20px;font-weight:800;color:var(--accent)">›</span>
       </div>`;
     }).join('');
   }
   switchTab('mdTuitionPage');
+};
+
+// Kisi bhi Tuition batch par click karne par SIRF usi month ka data
+window.openMdTuitionBatch = (batchName, ym) => {
+  const m = ym || window.activeMdMonth || monthNow();
+  set('mdTuiTitle', `${batchName} (${formatMonthName(m)})`);
+  const body = document.getElementById('mdTuiBody');
+  if (!body) return;
+
+  const monthTx = db.tx.filter(x =>
+    x.date?.startsWith(m) &&
+    x.type === 'income' &&
+    (x.source === 'tuition' || x.category === 'Tuition') &&
+    String(x.note || '').startsWith(batchName + ' -')
+  );
+  const total = monthTx.reduce((a, x) => a + Number(x.amount || 0), 0);
+
+  const rowsHtml = monthTx.length
+    ? monthTx.map(x => `<div class="tui-rec-row">
+        <div class="tui-rec-info">
+          <div class="tui-rec-student">${esc(String(x.note || '').replace(batchName + ' - ', ''))}</div>
+          <div class="tui-rec-meta">${esc(fmtDate(x.date))} • ${esc(x.account)}</div>
+        </div>
+        <div class="tui-rec-right"><b class="green">+${money(x.amount)}</b></div>
+      </div>`).join('')
+    : `<div class="empty">${esc(formatMonthName(m))} mein ${esc(batchName)} se koi fee nahi aayi hai.</div>`;
+
+  body.innerHTML = `
+    <div style="margin-bottom:10px">
+      <button class="sm-btn secondary" onclick="openMdTuitionPage('${m}')">← All Batches</button>
+    </div>
+    <div class="stat-card highlight" style="margin-bottom:12px">
+      <div class="kicker">${esc(batchName)} • ${esc(formatMonthName(m))} Received</div>
+      <div class="amount">${money(total)}</div>
+    </div>
+    <div class="tui-rec-card"><div class="tui-rec-body">${rowsHtml}</div></div>
+  `;
 };
 
 
@@ -1950,15 +2020,37 @@ window.downloadTuitionBatchPDF = (batchName, studentName = null) => {
     </tr>`;
   }).join('');
 
+  // Total Paid aur Total Pending ka hisab (PDF mein upar dikhane ke liye)
+  const totalPaid = bFees.reduce((a, f) => a + Number(f.paid || 0), 0);
+  const totalPending = bFees.reduce((a, f) => a + Math.max(0, Number(f.expected || 0) - Number(f.paid || 0)), 0);
+
   const box = document.createElement('div');
-  box.innerHTML = `<div class="pro-bill" style="width:100%;max-width:720px;margin:auto;overflow:visible">
+  box.innerHTML = `<div class="pro-bill" style="width:100%;max-width:720px;margin:auto;overflow:visible;box-shadow:none;border-radius:0">
     <div class="pro-bill-banner" style="background:linear-gradient(140deg,#17325a,#2f5d9e)">
-      <div><h2>${esc(studentName ? studentName + ' (' + batchName + ')' : batchName)} - Fee Report</h2><p>Generated on ${fmtDate(today())}</p></div>
+      <div>
+        <h2>${esc(studentName ? studentName + ' (' + batchName + ')' : batchName)} - Fee Report</h2>
+        <p>Generated on ${fmtDate(today())}</p>
+      </div>
       <div class="pro-bill-status"><span class="pro-bill-badge">TUITION</span></div>
     </div>
-    <div class="pro-bill-inner">
-      <table class="pro-bill-table">
-        <thead><tr><th>Student</th><th>Month Period</th><th>Payment History</th><th class="num">Total</th><th class="num">Due / Adv</th></tr></thead>
+
+    <div class="pro-bill-inner" style="padding:14px 16px">
+      <!-- Total Paid & Pending Summary Box -->
+      <div style="display:flex;gap:12px;margin-bottom:14px">
+        <div style="flex:1;background:#e4f4ec;border:1px solid #b7e1cd;border-radius:10px;padding:10px 14px">
+          <div style="font-size:11px;font-weight:700;color:#475853;text-transform:uppercase">Total Paid</div>
+          <div style="font-size:20px;font-weight:800;color:#14794f;margin-top:2px">${money(totalPaid)}</div>
+        </div>
+        <div style="flex:1;background:#fbecec;border:1px solid #f5c2c2;border-radius:10px;padding:10px 14px">
+          <div style="font-size:11px;font-weight:700;color:#475853;text-transform:uppercase">Total Pending</div>
+          <div style="font-size:20px;font-weight:800;color:#c73b3b;margin-top:2px">${money(totalPending)}</div>
+        </div>
+      </div>
+
+      <table class="pro-bill-table" style="border-collapse:collapse">
+        <thead>
+          <tr><th>Student</th><th>Month Period</th><th>Payment History</th><th class="num">Total</th><th class="num">Due / Adv</th></tr>
+        </thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
@@ -1968,12 +2060,12 @@ window.downloadTuitionBatchPDF = (batchName, studentName = null) => {
     toast('PDF download ho raha hai...');
     const fileTitle = (studentName || batchName).replace(/[^a-zA-Z0-9]+/g, '-');
     html2pdf().set({
-      margin: [8, 8, 12, 8],
+      margin: [8, 8, 10, 8],
       filename: `${fileTitle}-Fee-Report.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      pagebreak: { mode: ['css', 'legacy'] }
     }).from(box).save();
   } else {
     window.print();
@@ -2113,6 +2205,7 @@ document.getElementById('saveFee').onclick = () => {
   // Agar paid amount is mahine ki fee (expected) se zyada hai (e.g. 2500 > 1500)
   let remainingForCurrent = paid;
   let clearedDueAmt = 0;
+  let clearedDues = [];
 
   if (paid > expected) {
     let extra = paid - expected;
@@ -2127,8 +2220,10 @@ document.getElementById('saveFee').onclick = () => {
       const apply = Math.min(oldDue, extra);
       old.paid += apply;
       old.due = Math.max(0, old.expected - old.paid);
+      const payTag = `Cleared with ${periodLabel}`;
       if (!Array.isArray(old.payments)) old.payments = [];
-      old.payments.push({ date: payDate, amount: apply, account: payAcc, note: `Cleared with ${periodLabel}` });
+      old.payments.push({ date: payDate, amount: apply, account: payAcc, note: payTag });
+      clearedDues.push({ oldFeeId: old.id, amount: apply, note: payTag });
       extra -= apply;
       clearedDueAmt += apply;
     });
@@ -2157,6 +2252,7 @@ document.getElementById('saveFee').onclick = () => {
     paid: curPaid,
     advance: curAdvance,
     due: Math.max(0, expected - curPaid),
+    clearedDues,
     note: clearedDueAmt > 0
       ? `${userNote ? userNote + ' • ' : ''}₹${clearedDueAmt} old due cleared`
       : userNote,
@@ -2186,11 +2282,27 @@ document.getElementById('saveFee').onclick = () => {
 
 
 window.delFee = id => {
-  const idx = db.fees.findIndex(x => x.id === id);
-  if (idx === -1 || !confirm('Is fee record ko delete karein? Isse mila hua paisa wallet balance se automatically hat jayega.')) return;
+  const idx = db.fees.findIndex(x => String(x.id) === String(id));
+  if (idx === -1 || !confirm('Is fee record ko delete karein? Isse mila hua paisa aur cleared old due automatically revert ho jayenge.')) return;
+
+  const targetFee = db.fees[idx];
+
+  if (Array.isArray(targetFee.clearedDues)) {
+    targetFee.clearedDues.forEach(cd => {
+      const old = db.fees.find(f => String(f.id) === String(cd.oldFeeId));
+      if (old) {
+        old.paid = Math.max(0, Number(old.paid || 0) - Number(cd.amount || 0));
+        old.due = Math.max(0, Number(old.expected || 0) - old.paid);
+        if (Array.isArray(old.payments)) {
+          const pIdx = old.payments.findIndex(p => Number(p.amount) === Number(cd.amount) && p.note === cd.note);
+          if (pIdx !== -1) old.payments.splice(pIdx, 1);
+        }
+      }
+    });
+  }
 
   for (let i = db.tx.length - 1; i >= 0; i--) {
-    if (db.tx[i].feeId === id) {
+    if (String(db.tx[i].feeId) === String(id)) {
       db.balances[db.tx[i].account] -= db.tx[i].amount;
       db.tx.splice(i, 1);
     }
@@ -2198,7 +2310,7 @@ window.delFee = id => {
 
   db.fees.splice(idx, 1);
   save();
-  toast('Fee record deleted & balance adjusted!');
+  toast('Fee record deleted & balance/due adjusted!');
 };
 
 // Three-Line Drawer Controls
@@ -2223,6 +2335,19 @@ document.getElementById('saveOpeningBtn').onclick = () => {
   db.balances.Bank = Number(val('setBank') || 0);
   save();
   toast('Wallet balances updated!');
+};
+
+window.resetBalanceToZero = () => {
+  if (!confirm('Kya aap Cash, UPI aur Bank balance ko ₹0 karna chahte hain? Aapki saari history (School, Tuition, Savings) safe rahegi.')) return;
+  db.balances = { Cash: 0, UPI: 0, Bank: 0 };
+  db._updatedAt = Date.now();
+  localStorage.setItem(KEY, JSON.stringify(db));
+  if (cloudRef) {
+    cloudRef.set(db).then(() => toast('Balance ₹0 ho gaya (Cloud + Local)!')).catch(() => toast('Offline: Local balance ₹0 ho gaya'));
+  } else {
+    toast('Balance ₹0 ho gaya!');
+  }
+  render();
 };
 
 function formatMonthName(ym) {
@@ -2254,12 +2379,14 @@ function computeAllCLHistory() {
 
   // Manually marked CL ko hamesha CL hi rakhein (Absent mein mat jodo)
     const totalLeaveDays = markedAbsent + markedCL;
-    const clUsed = markedCL;
-    const dedAbsent = markedAbsent; // Sirf jo red (AB) mark hai wahi Absent gina jayega
+    const clUsed = Math.min(openingCL, markedCL); // Sirf utni hi CL milegi jitna balance hai
+    const excessCL = Math.max(0, markedCL - openingCL); // Balance 0 ke baad lagayi gayi CL Absent gina jayega
+    const dedAbsent = markedAbsent;
     const autoCLFromAbsent = 0;
     // Earn one new CL only when no leave was taken during a recorded month.
     const hasAttendance = logs.length > 0;
-    const earnedCL = (hasAttendance && present > 0 && totalLeaveDays === 0 && ym < monthNow()) ? 1 : 0;
+    // Agar mahine mein koi Absent/CL nahi hai, to +1 CL automatically milegi
+    const earnedCL = (hasAttendance && present > 0 && totalLeaveDays === 0) ? 1 : 0;
     const closingCL = Math.max(0, openingCL - clUsed) + earnedCL;
     runningCL = closingCL;
 
@@ -2411,7 +2538,6 @@ function _render() {
   set('monthIn', money(ins));
   set('monthOut', money(outs));
   set('tuitionDue', money(db.fees.reduce((a, x) => a + Math.max(0, x.expected - x.paid), 0)));
-  set('homeBalance', money(Object.values(db.balances).reduce((a, x) => a + Number(x || 0), 0)));
   set('cashBalance', money(db.balances.Cash));
   set('upiBalance', money(db.balances.UPI));
   set('bankBalance', money(db.balances.Bank));
@@ -2619,10 +2745,10 @@ function renderCal() {
     const cls = st === 'P' ? 'present' : st === 'AB' ? 'absent' : st === 'HD' ? 'half-day' : st === 'CL' ? 'cl-day' : (st === 'H' || isSun) ? 'holiday' : '';
     const todayCls = dt === todayStr ? 'is-today' : '';
     html += `<div class="cal-day ${cls} ${todayCls}"
-      ontouchstart="startHold('${dt}')"
-      ontouchend="endHold('${dt}', event)"
-      ontouchmove="cancelHold()"
-      ontouchcancel="cancelHold()"
+      onpointerdown="startHold('${dt}')"
+      onpointerup="endHold('${dt}', event)"
+      onpointercancel="cancelHold()"
+      onpointerleave="cancelHold()"
       oncontextmenu="return false">${d}</div>`;
   }
   grid.innerHTML = html;
@@ -2649,8 +2775,21 @@ window.endHold = (dt, e) => {
   if (clickTimer) {
     clearTimeout(clickTimer);
     clickTimer = null;
-    // Double tap = Absent
-    draftSch[dt] = 'AB';
+
+    // Double tap: pehle check karo is mahine kitna CL available hai
+    const m = val('calSchMonth') || dt.slice(0, 7);
+    const { map } = computeAllCLHistory();
+    const openingCL = map[m]?.openingCL || 0;
+    const usedInDraft = Object.values(draftSch).filter(s => s === 'CL').length;
+
+    if (draftSch[dt] !== 'CL' && usedInDraft < openingCL) {
+      draftSch[dt] = 'CL';
+      toast(`CL laga diya! (Bacha CL: ${openingCL - usedInDraft - 1})`);
+    } else {
+      draftSch[dt] = 'AB';
+      if (openingCL === 0) toast('CL balance 0 hai, isliye Absent laga.');
+      else toast('Is mahine ki CL khatam, isliye Absent laga.');
+    }
     renderCal();
   } else {
     clickTimer = setTimeout(() => {
@@ -2943,7 +3082,7 @@ window.renderDjMemberDetail = memId => {
   const rowsHtml = logs.length
     ? logs.map(l => `<div class="tui-rec-row">
         <div class="tui-rec-info">
-          <div class="tui-rec-student">${l.type === 'deposit' ? 'Jama' : 'Withdraw'}</div>
+          <div class="tui-rec-student">${l.type === 'deposit' ? 'Deposit' : 'Withdraw'}</div>
           <div class="tui-rec-meta">${esc(fmtDate(l.date))}${l.note ? ' • ' + esc(l.note) : ''}</div>
         </div>
         <div class="tui-rec-right">
@@ -2958,11 +3097,11 @@ window.renderDjMemberDetail = memId => {
   body.innerHTML = `<div class="grid" style="margin-bottom:10px">
       <div class="stat-card"><div class="kicker">Balance</div><div class="amount" style="color:var(--violet)">${money(bal)}</div></div>
       <div class="stat-card"><div class="kicker">Daily Fix</div><div class="amount">${money(m.daily)}</div></div>
-      <div class="stat-card"><div class="kicker">Total Jama</div><div class="amount green">${money(dep)}</div></div>
-      <div class="stat-card"><div class="kicker">Total Nikala</div><div class="amount red">${money(wit)}</div></div>
+      <div class="stat-card"><div class="kicker">Total Deposit</div><div class="amount green">${money(dep)}</div></div>
+      <div class="stat-card"><div class="kicker">Total Withdrawn</div><div class="amount red">${money(wit)}</div></div>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="sm-btn" style="flex:1;background:#127a56;color:#fff" onclick="quickDjDeposit(${m.id}, ${m.daily})">+ ₹${m.daily} Jama</button>
+      <button class="sm-btn" style="flex:1;background:#127a56;color:#fff" onclick="quickDjDeposit(${m.id}, ${m.daily})">+ ₹${m.daily} Deposit</button>
       <button class="sm-btn secondary" onclick="downloadDailySavingsPDF(${m.id})">PDF</button>
     </div>
     <div class="tui-rec-card"><div class="tui-rec-body">${rowsHtml}</div></div>`;
@@ -3084,26 +3223,34 @@ function syncHome() {
   const perIn = txIn.filter(x => x.source ? x.source === 'personal' : !['Tuition', 'School Salary'].includes(x.category)).reduce((a, x) => a + Number(x.amount || 0), 0);
   const totalCurIn = schIn + tuiIn + perIn;
 
-  // Hero Card: Is mahine ka bacha hua paisa (Income - Expense)
-  const monthExp = db.tx.filter(x => x.date?.startsWith(m) && x.type === 'expense').reduce((a, x) => a + Number(x.amount || 0), 0);
-  set('homeBalance', money(totalCurIn - monthExp));
+  // Hero Card: Asli Current Balance (Cash + UPI + Bank)
+  const cashBal = Number(db.balances.Cash || 0);
+  const upiBal = Number(db.balances.UPI || 0);
+  const bankBal = Number(db.balances.Bank || 0);
+  const totalWallet = cashBal + upiBal + bankBal;
+
+  set('heroMonthLbl', 'Current Balance (Cash + UPI + Bank)');
+  set('homeBalance', money(totalWallet));
   set('monthCardName', `${formatMonthName(m)} • Income`);
-  const tot = totalCurIn || 1;
-  document.getElementById('sCash').style.width = (schIn / tot * 100) + '%';
-  document.getElementById('sUpi').style.width = (tuiIn / tot * 100) + '%';
-  document.getElementById('sBank').style.width = (perIn / tot * 100) + '%';
-  set('hCash', money(schIn));
-  set('hUpi', money(tuiIn));
-  set('hBank', money(perIn));
+
+  const tot = (Math.max(0, cashBal) + Math.max(0, upiBal) + Math.max(0, bankBal)) || 1;
+  document.getElementById('sCash').style.width = (Math.max(0, cashBal) / tot * 100) + '%';
+  document.getElementById('sUpi').style.width = (Math.max(0, upiBal) / tot * 100) + '%';
+  document.getElementById('sBank').style.width = (Math.max(0, bankBal) / tot * 100) + '%';
+  set('hCash', money(cashBal));
+  set('hUpi', money(upiBal));
+  set('hBank', money(bankBal));
 
   // Alag-alag Cards mein apna-apna total hisab
   const t = id => document.getElementById(id).textContent;
-  set('hSchoolV', t('schTotalInc'));
-  { const d = parseInt(t('schMonthPres')) || 0; set('hSchoolSub', `${d} ${d === 1 ? 'day' : 'days'} present • ${t('schAvailCL')}`); }
+  // School card: sirf is mahine ki income
+  set('hSchoolV', money(schIn));
+  { const d = parseInt(t('schMonthPres')) || 0; set('hSchoolSub', `This month • ${d} ${d === 1 ? 'day' : 'days'} present • ${t('schAvailCL')}`); }
 
-  set('tuitionDue', t('tuiTotalInc'));
+  // Tuition card: sirf is mahine ki received fee
+  set('tuitionDue', money(tuiIn));
   const dueAmt = db.fees.reduce((a, x) => a + Math.max(0, x.expected - x.paid), 0);
-  set('hTuiSub', dueAmt > 0 ? `Pending ${money(dueAmt)}` : 'All clear');
+  set('hTuiSub', dueAmt > 0 ? `This month • Pending ${money(dueAmt)}` : 'This month • All clear');
 
   set('hPerV', t('personalNet'));
   set('hJamaV', t('djTotalBal'));
@@ -3301,7 +3448,7 @@ window.downloadDailySavingsPDF = (memId = null) => {
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      pagebreak: { mode: ['css', 'legacy'] }
     }).from(box).save();
   } else {
     window.print();
@@ -3442,6 +3589,8 @@ window.addAdminTuitionBatch = () => {
   const groups = getTuitionGroups();
   if (groups[name]) return toast('Yeh batch pehle se maujood hai!');
   groups[name] = [];
+  if (!Array.isArray(db.batchList)) db.batchList = Object.keys(groups);
+  if (!db.batchList.includes(name)) db.batchList.push(name);
   document.getElementById('admNewBatchName').value = '';
   save();
   syncTuitionBatchDropdowns();
@@ -3459,6 +3608,10 @@ window.delAdminTuitionBatch = batchName => {
   if (!confirm(`"${batchName}" ko permanently delete karein?`)) return;
   const groups = getTuitionGroups();
   delete groups[batchName];
+   if (Array.isArray(db.batchList)) {
+    db.batchList = db.batchList.filter(b => b !== batchName);
+  }
+
   save();
   syncTuitionBatchDropdowns();
   renderAdminBatchList();
